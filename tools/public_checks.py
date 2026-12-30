@@ -3,6 +3,7 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +13,7 @@ with tempfile.TemporaryDirectory(prefix='claw-buoy-checks-') as tmp:
     for name, sources, includes in [
         ('ui', ['tests/ui_regression.c'], ['main']),
         ('touch', ['tests/touch_regression.c', 'main/claw_box_touch.c'], ['tests/stubs', 'main']),
+        ('harbour', ['tests/harbour_regression.c', 'main/harbour.c', 'main/harbour_scene.c'], ['main']),
     ]:
         binary = str(Path(tmp) / name)
         command = [CC, '-std=c11', '-Wall', '-Wextra', '-Werror']
@@ -30,3 +32,6 @@ with tempfile.TemporaryDirectory(prefix='claw-buoy-checks-') as tmp:
                         f'-DEXPECT_MODE={mode}', str(probe), '-o', binary], check=True)
         subprocess.run([binary], check=True)
     print('PASS: configurable daytime, overnight and disabled dark schedules')
+
+subprocess.run([sys.executable, str(ROOT / 'tools/harbour/test_feed.py')], check=True)
+subprocess.run([sys.executable, str(APP / 'tests/nvs_startup_regression.py')], check=True)

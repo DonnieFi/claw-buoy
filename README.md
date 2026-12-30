@@ -1,8 +1,25 @@
 # 🦞 Claw Buoy
 
-**Your OpenClaw agent, out of the chat window and onto your desk.**
+**One Buoy, two personalities.** Put [OpenClaw](https://github.com/openclaw/openclaw) on your desk with a 2.8-inch ESP32 touchscreen. Pick a Home screen at build time. Both use the same wiring and [ESP OpenClaw Node](https://github.com/openclaw/esp-openclaw-node) connection.
 
-A small ESP32 desk companion with a 2.8-inch touchscreen, a claw mascot, room temperature/humidity, a clock, weather, notifications, and local alarm/ping controls. It connects to [OpenClaw](https://github.com/openclaw/openclaw) using [ESP OpenClaw Node](https://github.com/openclaw/esp-openclaw-node).
+| Home screen | What you'll see | Get started |
+| --- | --- | --- |
+| **Classic** · default | Clock, room temperature and humidity, weather, notifications and local controls | [Build Classic](#build-from-source) |
+| **Harbour Shift** · optional | A tiny waterfront where lobsters work through your active OpenClaw threads | [Try the demo](#harbour-shift) · [Build Harbour Shift](docs/harbour-shift.md#use-the-physical-buoy) |
+
+## Harbour Shift
+
+[![Pixel lobsters working at laptops on a twilight pier. Two threads are running and one is queued.](assets/harbour-shift.gif)](assets/harbour-shift.html)
+
+*Simulator with fictional threads, not a photograph. The browser and the ESP32 use the same pixel renderer.*
+
+Each lobster follows one thread. Running threads type, queued ones wait, and the last lobster takes a nap when the dock is quiet. Tap a lobster to see its agent, elapsed time and context usage. On a private desk, turn on thread titles with `--titles`.
+
+- **Try it offline:** [Open the demo file](assets/harbour-shift.html), choose **Download raw file** on GitHub, then open the saved HTML in your browser. Pick **Crew**, **Queued** or **Idle** and tap the screen. No hardware, account or installation needed.
+- **Use your own threads:** [Run the live preview](docs/harbour-shift.md#try-it-on-a-second-screen) on a second screen, or [send updates to a paired Buoy](docs/harbour-shift.md#use-the-physical-buoy). A small Python program runs on the computer with your OpenClaw CLI. It reads session metadata, not chat messages.
+
+<details>
+<summary>Classic concept art and storyboard</summary>
 
 ![Donnie and the OpenClaw desk companion on the dock](assets/claw-buoy-hero-v4.jpg)
 
@@ -12,13 +29,16 @@ A small ESP32 desk companion with a 2.8-inch touchscreen, a claw mascot, room te
 
 *Generated concept storyboard with demo content, not screenshots of the current firmware. See [artwork notes](assets/README.md).*
 
+</details>
+
 ## Quick start
 
 1. **Get the parts:** see the [parts list](hardware/PARTS.md) (classic Freenove ESP32-WROOM board, 2.8-inch ILI9341/XPT2046 touch display, AHT20 sensor, USB cable and supply, jumper wires).
 2. **Wire it** using the [GPIO table](#hardware-and-wiring). Power off first, and note that display LED control is GPIO17, not GPIO16.
-3. **Build** with ESP-IDF 5.4.2 for target `esp32`; the commands are in [Build from source](#build-from-source).
+3. **Build** with ESP-IDF 5.4.2 for target `esp32`. Choose [Classic](#build-from-source) or [Harbour Shift](docs/harbour-shift.md#use-the-physical-buoy).
 4. **Flash** over USB with the same `idf.py` command, after checking wiring and selecting the correct serial device.
 5. **Pair** with your OpenClaw gateway: provision Wi-Fi and pairing at runtime from the device REPL, following the upstream [example documentation](https://github.com/openclaw/esp-openclaw-node/tree/main/examples/esp32-node). No credentials go in source.
+6. **Harbour Shift only:** [Start the crew feed](docs/harbour-shift.md#start-the-crew-feed) on the host. Until the first update, the Buoy shows **Waiting for crew data**.
 
 Optional: print the [V5 enclosure](hardware/enclosure/v5/); read its audit first, since fit is unconfirmed.
 
@@ -26,7 +46,7 @@ Optional: print the [V5 enclosure](hardware/enclosure/v5/); read its audit first
 
 - [Parts list / BOM](hardware/PARTS.md) and the GPIO wiring table below.
 - [V5 enclosure](hardware/enclosure/v5/): body/back STL files, parametric OpenSCAD/Python source, preview and geometry audit. **Dimensions and fit are unconfirmed: the enclosure has not been test-fit.**
-- V9 firmware source, mascot assets, portable build configuration, host tests and CI.
+- Classic (V9) and Harbour Shift firmware profiles, portable build defaults, host tests and CI.
 - Hero, comic storyboard and selected concept renders; not measured hardware photographs.
 - [OpenClaw integration and upstream change inventory](docs/openclaw-integration.md).
 
@@ -40,16 +60,17 @@ Artwork provenance and redistribution scope are documented in [artwork notes](as
 | --- | --- |
 | `firmware/esp-openclaw-node/` | Upstream-derived ESP-IDF node source, Claw Buoy UI and host tests |
 | `hardware/` | Parts list, V5 enclosure source, STL files and geometry audit |
-| `docs/` | OpenClaw integration inventory and V9 touch evaluation |
-| `assets/` | Project banner, concept storyboard and artwork provenance |
+| `docs/` | Harbour Shift guide, OpenClaw integration inventory and V9 touch evaluation |
+| `assets/` | Offline demo, animated preview, concept art and artwork provenance |
 | `design/` | Historical concept renders, not construction drawings |
-| `tools/` | Hardware-independent regression runner |
+| `tools/` | Harbour Shift host feed, browser preview and hardware-independent regression runner |
 
 ## Project status
 
 This is a working hardware prototype, not a finished appliance.
 
-- **V9 firmware** is USB-flashed and running on the author's ESP32-WROOM prototype. Clean firmware builds, host/sanitizer tests, CI and no-send live regression passed; gateway reconnection, sensor reads and settings preservation were checked.
+- **Harbour Shift** has run on an ESP32-WROOM prototype. We checked the live crew counts against OpenClaw, confirmed titled updates and observed the Home screen staying awake past five minutes during the day. The GIF above uses simulated data.
+- **Classic (V9)** was USB-flashed and tested on the author's prototype. Clean firmware builds, host/sanitizer tests, CI and no-send live regression passed; gateway reconnection, sensor reads and settings preservation were checked.
 - **Hands-on touch feedback (2026-10-17):** light taps, edge navigation and first-contact wake feedback work well on the author's unit. **Swipes still feel stuttery** and need further tuning; smooth gesture navigation is not claimed.
 - **Calibration:** the existing two-point calibration remains in use on the author's unit. Three-point affine calibration is implemented and host-tested, but its physical accuracy has not yet been verified.
 - **Enclosure** dimensions and print fit are unconfirmed; it has not been test-fit.
@@ -101,7 +122,7 @@ TFT and touch use separate clocks/data-out but share GPIO19 for return data. Che
 
 ## Build from source
 
-Use **ESP-IDF 5.4.2**, target `esp32`, and the checked-in defaults. Runtime Wi-Fi provisioning and gateway pairing keep credentials out of source.
+These commands build **Classic**, the default. For the lobster crew, use the [Harbour Shift profile](docs/harbour-shift.md#use-the-physical-buoy) instead. Both use **ESP-IDF 5.4.2**, target `esp32`, and the checked-in defaults. Runtime Wi-Fi provisioning and gateway pairing keep credentials out of source.
 
 ```bash
 . "$IDF_PATH/export.sh"
@@ -109,7 +130,7 @@ cd firmware/esp-openclaw-node/examples/esp32-node
 idf.py -B build-claw-box -D SDKCONFIG=sdkconfig.claw-box \
   -D 'SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.claw-box.defaults' build
 # Only after checking wiring and selecting the correct serial device:
-idf.py -B build-claw-box -p /dev/ttyUSB0 flash monitor
+idf.py -B build-claw-box -D SDKCONFIG=sdkconfig.claw-box -p /dev/ttyUSB0 flash monitor
 ```
 
 The repository includes `dependencies.lock`; it records the resolved component versions. Managed components are fetched from Espressif's registry, not committed. Build success is not physical verification. For provisioning and node protocol details, refer to the upstream [example documentation](https://github.com/openclaw/esp-openclaw-node/tree/main/examples/esp32-node); board-specific wiring above overrides generic examples.

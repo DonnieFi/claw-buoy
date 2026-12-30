@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Harbour Shift · Claw Buoy</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#f8f1df;background:#101a2b;font:16px/1.4 system-ui,sans-serif;--orange:#ff805f;--muted:#afc3d1}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;
+  background:radial-gradient(ellipse at 47% 42%,#344357 0,#19293e 50%,#0b1423 100%)}
+main{width:min(92vw,880px,max(500px,calc((100svh - 272px)*1.68)));padding:23px 0 20px}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin:0 0 22px}
+h1{margin:0;font-size:clamp(23px,4vw,34px);font-weight:720;letter-spacing:-.045em;line-height:1.15}
+.kicker,#mode,.brand,.model{font:700 12px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.16em}
+.kicker{color:var(--orange);margin-bottom:4px}
+#mode{font-size:11px;color:#d5dfeb;letter-spacing:.09em;display:flex;align-items:center;gap:9px}
+#mode:before{content:"";width:8px;height:8px;background:#fbc477;border-radius:50%}
+.live #mode:before{background:#6de3c5}
+.case{aspect-ratio:128/76;position:relative;isolation:isolate;background:linear-gradient(155deg,#fff5dd 3%,#ece4ce 50%,#d8cbb3);
+  border-radius:5.6% / 9.4%;box-shadow:inset 0 3px 1px #fffdf0,inset 2px 0 3px #fff9e8,inset -3px -4px 4px #b5aa94,
+  0 3px 0 #b2a38d,0 7px 0 #8d816f,0 9px 0 #635d58,0 17px 12px #050c1c66,0 40px 60px #050a1659;
+  container-type:inline-size;user-select:none}
+.case:before,.case:after{content:"";position:absolute;bottom:-13px;width:13%;height:5px;border-radius:0 0 4px 4px;background:#0c1722}
+.case:before{left:11%}.case:after{right:11%}
+.bezel{position:absolute;left:5%;top:8.25%;width:66%;aspect-ratio:4/3;padding:1.65% 2.2%;
+  background:linear-gradient(145deg,#263445,#151e2b 90%);border-radius:4.4%/5.9%;
+  box-shadow:0 2px 2px #fff8e5,0 -2px 1px #998d78,inset 0 2px 3px #0d141d,inset 0 0 0 2px #202531}
+canvas{width:100%;display:block;aspect-ratio:4/3;image-rendering:pixelated;touch-action:manipulation;background:#101b32;
+  cursor:pointer;border-radius:.6cqw;box-shadow:0 0 0 .6cqw #0d1523}
+button:focus-visible,canvas:focus-visible{outline:3px solid #61dfc6;outline-offset:4px}
+.grille{position:absolute;left:76.4%;top:24%;width:17.5%;display:grid;gap:.38cqw;
+  filter:drop-shadow(0 .15cqw .05cqw #fff7e1)}
+.grille div{display:flex;gap:.66cqw;justify-content:center}
+.grille i{width:1.45cqw;height:1.52cqw;display:block;background:linear-gradient(#453f39,#756f60);
+  clip-path:polygon(50% 0,97% 25%,97% 75%,50% 100%,3% 75%,3% 25%)}
+.brand,.model{position:absolute;left:74%;right:4%;color:#6a6259;text-shadow:0 1px #fdf4dd;text-align:center}
+.brand{font-size:1.8cqw;top:69%;letter-spacing:.1em}
+.model{font-size:1.11cqw;top:75%;letter-spacing:.19em;color:#7c7365}
+.lens{position:absolute;top:12%;left:84%;width:1.85%;aspect-ratio:1;border-radius:50%;background:#f76d44;
+  box-shadow:inset 0 2px 4px #762d18,0 0 0 .27cqw #938673,0 .25cqw 0 .36cqw #fff7de}
+.lens:after{content:"";display:block;width:35%;height:35%;border-radius:50%;background:#fff8c6;position:absolute;left:22%;top:19%}
+.live .lens{background:#44cfb8;box-shadow:inset 0 2px 4px #285a57,0 0 0 .27cqw #938673,0 .25cqw 0 .36cqw #fff7de}
+nav{margin:38px auto 0;justify-content:center;flex-wrap:wrap;gap:6px}
+button{font:600 14px/1 system-ui,sans-serif;background:#17263a;color:#d6e1ec;border:1px solid #425269;
+  padding:13px 17px;border-radius:999px;cursor:pointer}
+button:hover{background:#2c4056;color:#fff}
+button[aria-pressed=true]{background:#ffe5bf;color:#1d2330;border-color:#ffe5bf}
+footer{color:var(--muted);margin:18px 0 0;font-size:14px}
+.live footer{margin-top:38px}
+#full{display:flex;gap:8px;align-items:center;white-space:nowrap;padding:11px 4px;color:#f4eddc;background:none;border:none;border-radius:2px}
+#full svg{width:16px;stroke:currentColor;stroke-width:1.6;fill:none}
+[hidden]{display:none!important}
+#notice{color:#ffbfaa;text-align:center}
+body.focus{background:#050a11;overflow:hidden}
+body.focus main{width:min(100vw,133.333dvh);padding:0}
+body.focus :is(header,footer,nav,.brand,.model,.lens,.grille),body.focus .case:before,body.focus .case:after{display:none}
+body.focus :is(.case,.bezel,canvas){background:none;position:static;width:100%;padding:0;border-radius:0;aspect-ratio:4/3;box-shadow:none}
+@media(max-width:610px){main{width:95vw}header,footer{padding:0 4px}#mode,.kicker{font-size:10px}footer{font-size:13px}button{font-size:13px;padding:12px 13px}nav{margin-top:33px}#full{font-size:12px}}
+@media(max-width:500px){nav{display:grid;grid-template-columns:repeat(3,1fr);max-width:310px}nav button{padding:14px 8px}}
+@media(max-width:370px){header,footer{gap:8px}#mode{max-width:92px}}
+</style>
+<main>
+  <header>
+    <div><div class="kicker">Claw Buoy</div><h1>Harbour Shift</h1></div>
+    <span id="mode">Interactive demo</span>
+  </header>
+  <div class="case">
+    <div class="bezel"><canvas width="320" height="240" tabindex="0" role="img" aria-label="Loading Claw Buoy display">320 × 240 OpenClaw activity monitor</canvas></div>
+    <div class="lens" aria-hidden="true"></div>
+    <div class="grille" aria-hidden="true"></div>
+    <div class="brand">Claw Buoy</div><div class="model">Harbour Shift</div>
+  </div>
+  <nav aria-label="Simulated crew states" hidden>
+    <button data-scene="crew">Crew</button><button data-scene="solo">Solo</button>
+    <button data-scene="queued">Queued</button><button data-scene="idle">Idle</button>
+    <button data-scene="stale">Stale</button><button data-scene="offline">Offline</button>
+  </nav>
+  <footer>
+    <span>Tap a lobster to say hi. Tap the lower arrows to switch threads.</span>
+    <button id="full"><svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2 7V2h5m4 0h5v5m0 4v5h-5m-4 0H2v-5"/></svg>Full screen</button>
+  </footer>
+  <p id="notice" hidden></p>
+</main>
+<script>
+"use strict";
+const live = @@LIVE@@;
+const canvas = document.querySelector("canvas");
+const context = canvas.getContext("2d", {alpha:false});
+const image = context.createImageData(320,240);
+const nav = document.querySelector("nav");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const full = document.querySelector("#full");
+const notice = document.querySelector("#notice");
+for(let n=0; n<11; n++) {
+  const row = document.createElement("div");
+  for(let i=0; i<7+n%2; i++) row.append(document.createElement("i"));
+  document.querySelector(".grille").append(row);
+}
+if (live) {
+  document.body.classList.add("live");
+  document.querySelector("#mode").textContent = "Local Gateway";
+}
+let lastStamp = 0, scene = "crew", device;
+const clock = () => performance.now() + (scene === "stale" ? 46000 : 0);
+function ingest(wire, now, wall) {
+  if (!/^HS1\|\d{13}\|/.test(wire) || wire.length>512 || /[^\x20-\x7e]/.test(wire)) throw Error("Invalid sample");
+  const encoded = new TextEncoder().encode(wire);
+  const p = device.buffer();
+  const memory = new Uint8Array(device.memory.buffer, p, 513);
+  memory.set(encoded);
+  memory[encoded.length] = 0;
+  device.link(1);
+  const [head,...rows] = wire.split(";");
+  const [,stamp,running,queued] = head.split("|");
+  if (+stamp === lastStamp) return; // cached response; do not renew its lease
+  if (!device.sample(now,wall)) throw Error("Sample unavailable");
+  lastStamp = +stamp;
+  const names = rows.map(r => {const [n,name,title]=r.split("|");return name+" #"+n+" "+title;});
+  canvas.setAttribute("aria-label", "OpenClaw: "+running+" running, "+queued+" queued. "+names.join(". "));
+}
+function paint() {
+  const d = new Date();
+  const ptr = device.frame(clock(),d.getHours()*60+d.getMinutes(),live?0:1);
+  const data = new Uint16Array(device.memory.buffer,ptr,320*240);
+  for(let i=0,j=0;i<data.length;i++,j+=4) {
+    const rgb = data[i];
+    image.data[j] = ((rgb>>11)*255/31)|0;
+    image.data[j+1] = (((rgb>>5)&63)*255/63)|0;
+    image.data[j+2] = ((rgb&31)*255/31)|0;
+    image.data[j+3] = 255;
+  }
+  context.putImageData(image,0,0);
+}
+const samples = {
+  crew:"2|1|0;1|AUGGIE|BUILD HARBOUR SHIFT|42336|128000|177;2|SCOUT|CHECK THE WIRING|100650|128000|48;3|PIP|WRITE RELEASE NOTES|-|-|-",
+  solo:"1|0|0;4|FINCH|MAP THE NIGHT SKY|236701|256000|3710",
+  queued:"0|2|0;5|PIP|TUNE THE RADIO|-|-|-;6|AUGGIE|PLOT THE NEXT ROUTE|6392|128000|-",
+  idle:"0|0|0"
+};
+let demoStart = 0;
+function demo(reset) {
+  if (reset) {
+    demoStart = performance.now();
+    device.link(0);
+    for (const b of nav.children) b.setAttribute("aria-pressed",b.dataset.scene===scene);
+  }
+  if (scene==="offline") {
+    canvas.setAttribute("aria-label","Demo: Gateway offline");
+  } else {
+    const age = Math.floor((performance.now()-demoStart)/1000);
+    const [counts,...rows] = (samples[scene] || samples.crew).split(";");
+    const jobs = rows.map(row=>row.replace(/\|(\d+)$/,(_,n)=>"|"+(Number(n)+age)));
+    const wire = "HS1|"+Math.max(Date.now(),lastStamp+1)+"|"+[counts,...jobs].join(";");
+    ingest(wire,performance.now(),0);
+    if (scene==="stale") canvas.setAttribute("aria-label","Demo: stale feed");
+  }
+  paint();
+}
+async function poll() {
+  try {
+    const response = await fetch("/snapshot",{cache:"no-store",headers:{"X-Harbour-Shift":"1"},
+      signal:AbortSignal.timeout(14000)});
+    if (!response.ok) throw Error("No feed");
+    ingest(await response.text(),performance.now(),Date.now());
+  } catch {
+    device.link(0);
+    canvas.setAttribute("aria-label","OpenClaw feed unavailable");
+  }
+  paint();
+  setTimeout(poll,12000);
+}
+function tap(x,y) {
+  device.tap(x,y,clock());
+  paint();
+}
+function focusMode(on) {
+  document.body.classList.toggle("focus",on);
+  if (on) canvas.focus({preventScroll:true});
+  else if (location.hash==="#screen") history.replaceState(null,"",location.pathname+location.search);
+}
+window.addEventListener("hashchange",()=>focusMode(location.hash==="#screen"));
+if (location.hash==="#screen") focusMode(true);
+async function toggleFull() {
+  const entering = !document.body.classList.contains("focus");
+  focusMode(entering);
+  try {
+    if (entering && document.fullscreenEnabled) await document.documentElement.requestFullscreen();
+    if (!entering && document.fullscreenElement) await document.exitFullscreen();
+  } catch { /* Focus mode also works where the Fullscreen API is restricted. */ }
+}
+async function start() {
+  const raw = Uint8Array.from(atob("@@WASM@@"),c=>c.charCodeAt(0));
+  device = (await WebAssembly.instantiate(raw,{})).instance.exports;
+  device.link(1);
+  if (live) {
+    paint();
+    poll();
+  } else {
+    nav.hidden = false;
+    nav.onclick = e => {if(e.target.dataset.scene) {scene = e.target.dataset.scene;demo(true);}};
+    demo(true);
+    setInterval(()=>demo(false),12000);
+  }
+  setInterval(()=>{if(!document.hidden) paint();},reduced.matches?1000:250);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)paint();});
+  canvas.onclick = e => {
+    const r=canvas.getBoundingClientRect();
+    tap(Math.floor((e.clientX-r.left)*320/r.width),Math.floor((e.clientY-r.top)*240/r.height));
+  };
+  document.addEventListener("keydown",e=>{
+    if (e.key==="ArrowLeft" || e.key==="ArrowRight") {
+      e.preventDefault();
+      tap(e.key==="ArrowLeft"?22:297,205);
+    } else if (e.key==="f" || (e.key==="Escape" && document.body.classList.contains("focus"))) {
+      toggleFull();
+    } else if (e.key==="Enter" && e.target===canvas) tap(160,80);
+  });
+  full.onclick=toggleFull;
+  canvas.ondblclick=()=>{if(document.body.classList.contains("focus")) toggleFull();};
+  document.addEventListener("fullscreenchange",()=>focusMode(!!document.fullscreenElement));
+}
+start().catch(()=>{
+  notice.hidden=false;
+  notice.textContent="Open this file in a browser with WebAssembly enabled.";
+});
+</script>
+</html>

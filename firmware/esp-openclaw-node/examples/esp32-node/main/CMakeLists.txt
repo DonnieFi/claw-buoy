@@ -30,3 +30,7 @@ idf_component_register(
         mbedtls
         nvs_flash
 )
+
+if(CONFIG_CLAW_BUOY_HARBOUR)
+    target_sources(${COMPONENT_LIB} PRIVATE "harbour.c" "harbour_scene.c")
+endif()

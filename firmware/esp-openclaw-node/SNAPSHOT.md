@@ -31,6 +31,7 @@ that time.
 
 ## Changes from upstream
 
+- [Harbour Shift](../../docs/harbour-shift.md) is an optional example profile. It adds `harbour.c`, `harbour.h`, `harbour_scene.c`, display integration, build defaults and host tests. The example now preserves unreadable NVS rather than erasing it during startup. These changes do not extend the node library or register new commands.
 - Five upstream C files are modified, each carrying a "Modified by" notice: `esp_openclaw_node_protocol.c`, `app_main.c`, `esp_openclaw_node_example_adc_node_cmd.c`, `esp_openclaw_node_example_cmd.c` and `esp_openclaw_node_example_gpio_node_cmd.c`.
 - Upstream `esp_openclaw_node_handshake.c` and the JSON string validation path replace the local hello-compaction and vendored jsmn parser.
 - Added to the example: Claw Buoy display, touch, UI rules and site-config sources, AHT20 and Bluetooth commands, host tests, no-PSRAM `sdkconfig.claw-box.defaults`, partition table and build configuration.

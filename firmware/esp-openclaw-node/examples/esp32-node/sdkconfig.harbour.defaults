@@ -1,0 +1,2 @@
+# Apply after sdkconfig.defaults and sdkconfig.claw-box.defaults.
+CONFIG_CLAW_BUOY_HARBOUR=y

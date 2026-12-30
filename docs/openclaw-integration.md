@@ -6,6 +6,10 @@ Claw Buoy is an ESP32 **OpenClaw node**, not an OpenClaw Gateway fork. It keeps 
 
 Site-specific calendar/location/delivery rules are intentionally excluded and supplied through local private overrides and Gateway setup. This repo does not ship a configured personal Gateway or modify/install Gateway code.
 
+### Harbour Shift
+
+The [optional Home screen](harbour-shift.md) uses existing commands. A foreground Python process reads active session metadata through the authenticated CLI, verifies the paired node with `display.state`, and sends bounded snapshots with `display.update`. The example's `harbour.c` checks and tracks those snapshots. Its `harbour_scene.c` renderer draws into the LCD transfer buffer and also powers the browser preview. Classic remains the default; neither profile needs new Gateway code.
+
 ## Current upstream refresh
 
 As of 2026-11-07 the included node/provisioning sources are updated through
@@ -45,7 +49,7 @@ checkouts.
 
 Most customization lives in the ESP32 example: display/touch UI, PNG-derived logo arrays, AHT20 and Bluetooth commands, site-config defaults, UI rules, app/command registration and GPIO/ADC setup. Build/dependency/configuration files also add LVGL/LCD support and the no-PSRAM board partition/settings. Hardware and documentation are project additions, outside the node library.
 
-### C/H inventory
+### Historical V8 C/H inventory
 
 | Path (under firmware/esp-openclaw-node) | Status | Added lines | Removed lines |
 | --- | --- | ---: | ---: |
