@@ -1,5 +1,7 @@
 # Artwork
 
+- [`harbour-shift.html`](harbour-shift.html): self-contained, offline interactive demo with fictional sessions. Rebuild it with [the export command](../docs/harbour-shift.md#try-it-on-a-second-screen). The embedded WebAssembly comes from the same renderer as the LCD, not from a device firmware image.
+- `harbour-shift.gif`: a 14-second recording of the Harbour Shift simulator. Original programmatic pixel art from the firmware renderer, synthetic thread data and an illustrative browser-drawn case. Not a hardware photograph or a capture of personal activity.
 - `claw-buoy-hero-v4.jpg`: existing generated project banner featuring Donnie on a fishing dock with the mascot and concept device. Used here at the creator’s request.
 - `claw-buoy-comic-v1.png`: existing generated eight-panel Claw Buoy storyboard, created 2026-10-14. All appointments, messages and weather shown are illustrative demo content, not evidence of actual delivery.
 - `../design/renders/`: selected historical device concept renders, not firmware screenshots.

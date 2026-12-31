@@ -27,6 +27,9 @@
 #include "claw_box_touch.h"
 #include "buoy_ui_rules.h"
 #include "buoy_site_config.h"
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+#include "harbour.h"
+#endif
 
 bool claw_box_pin_reserved(int pin)
 {
@@ -60,6 +63,13 @@ static unsigned queued_count;
 static bool sensor_valid;
 static double temperature, humidity;
 static int64_t sensor_time_us;
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+/* Only the UI task publishes a frozen frame and invokes the LVGL flush.
+ * Command handlers change the watch under lock, never a frame mid-transfer. */
+static hs_watch_t watch;
+static hs_frame_t harbour_frame;
+static bool harbour_visible;
+#endif
 
 typedef enum { SCREEN_CONNECTING, SCREEN_LOGO, SCREEN_MESSAGE } screen_mode_t;
 static screen_mode_t screen_mode = SCREEN_CONNECTING;
@@ -369,6 +379,10 @@ static void poll_touch(void)
             if(screen_mode==SCREEN_MESSAGE){
                 if(gesture==BUOY_TAP||gesture==BUOY_UP||gesture==BUOY_LEFT)advance_message(now);
                 else if((gesture==BUOY_DOWN||gesture==BUOY_RIGHT)&&message_page){--message_page;message_started_us=now;}
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+            }else if(page==0 && gesture==BUOY_TAP){
+                hs_tap(&watch,touch_x,touch_y,now/1000);
+#endif
             }else if(gesture==BUOY_UP||gesture==BUOY_DOWN){
                 if(page==1||overlay==1){int which=overlay==1?1:0;
                     if(gesture==BUOY_UP&&content_page[which]+1<content_pages[which])++content_page[which];
@@ -412,6 +426,9 @@ void claw_box_display_status(const char *text)
     if (!lock) return;
     xSemaphoreTake(lock, portMAX_DELAY);
     snprintf(status_text, sizeof(status_text), "%s", text);
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    hs_link(&watch,false);
+#endif
     if(screen_mode!=SCREEN_MESSAGE)screen_mode=SCREEN_CONNECTING;
     agenda_offline=weather_offline=true;
     dirty = true;
@@ -421,6 +438,9 @@ void claw_box_display_connected(void)
 {
     if (!lock) return;
     xSemaphoreTake(lock, portMAX_DELAY);
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    hs_link(&watch,true);
+#endif
     if(screen_mode!=SCREEN_MESSAGE)screen_mode=SCREEN_LOGO;
     dirty = true;
     xSemaphoreGive(lock);
@@ -442,6 +462,13 @@ static bool flushed(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t 
 }
 static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels)
 {
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    /* Reuse the existing four-row DMA buffer before the RGB565 byte swap. */
+    if (harbour_visible) {
+        hs_draw(&harbour_frame, (uint16_t *)pixels, area->x1, area->y1,
+                area->x2-area->x1+1, area->y2-area->y1+1);
+    }
+#endif
     lv_draw_sw_rgb565_swap(pixels, (area->x2-area->x1+1)*(area->y2-area->y1+1));
     esp_err_t err = esp_lcd_panel_draw_bitmap(panel, area->x1, area->y1, area->x2+1, area->y2+1, pixels);
     if (err != ESP_OK) {
@@ -492,6 +519,44 @@ static void render_touch_feedback(int64_t now)
     static int previous_back=-1;
     if(back!=previous_back){lv_obj_set_style_bg_color(back_button,lv_color_hex(back?BUOY_PRESSED:BUOY_ACCENT),0);previous_back=back;}
 }
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+static void harbour_band(int first, int end)
+{
+    const lv_area_t area = {.x1=0,.x2=319,.y1=first,.y2=end-1};
+    lv_obj_invalidate_area(lv_screen_active(), &area);
+}
+
+static void refresh_harbour(uint64_t now_ms, int minute)
+{
+    bool visible = page == 0 && !asleep && !calibration_stage &&
+                   !touch_test && screen_mode != SCREEN_MESSAGE;
+    if (visible != harbour_visible) lv_obj_invalidate(lv_screen_active());
+    harbour_visible = visible;
+    if (!visible) return;
+
+    hs_frame_t next;
+    hs_frame(&watch, &next, now_ms, minute);
+    /* The raw flush replaces LVGL pixels on this page. Mirror the existing
+     * first-contact halo; LVGL already invalidates its old and new bounds. */
+    next.contact = now_ms < (uint64_t)(feedback_until_us / 1000);
+    next.touch_x = feedback_x;
+    next.touch_y = feedback_y;
+    const hs_frame_t *old = &harbour_frame;
+    if (old->status != next.status || old->running != next.running || old->queued != next.queued) {
+        lv_obj_invalidate(lv_screen_active());
+    } else {
+        if (old->minute != next.minute) harbour_band(0, HS_SCENE_TOP);
+        if (old->tick != next.tick || old->seat != next.seat || old->waving != next.waving ||
+            old->seats != next.seats || old->working != next.working)
+            harbour_band(HS_SCENE_TOP, HS_SCENE_END);
+        if (old->seat != next.seat || old->working != next.working ||
+            memcmp(&old->selected, &next.selected, sizeof(next.selected)))
+            harbour_band(HS_SCENE_END, 240);
+    }
+    harbour_frame = next;
+}
+#endif
+
 static void ui_task(void *arg)
 {
     (void)arg;
@@ -515,7 +580,16 @@ static void ui_task(void *arg)
             esp_lcd_panel_disp_on_off(panel,true);dirty=true;
         }
         bool night=time_valid && buoy_dark_hour(t.tm_hour);
-        if(!asleep && ((now_us-last_touch_us>=300000000) || (night && now_us>=manual_night_until_us))) {
+        bool idle_timeout = now_us-last_touch_us >= 300000000;
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+        /* An ambient display during the day; telemetry never wakes it at night.
+         * Do not strand a notification behind the five-minute sleep cover. */
+        if (page == 0) {
+            idle_timeout = false;
+            if (asleep && time_valid && !night) { asleep=false; dirty=true; }
+        }
+#endif
+        if(!asleep && (idle_timeout || (night && now_us>=manual_night_until_us))) {
             /* Keep LCD scanning: DISPOFF leaves this always-lit panel white.
                An opaque LVGL top-layer cover instead writes black pixels. */
             asleep=true;
@@ -546,6 +620,7 @@ static void ui_task(void *arg)
                 lv_label_set_text_fmt(message_footer,"%u/%u  Tap for next",message_page+1,message_pages);
             } else if(page==0) {
                 page_text[0]=0;
+#ifndef CONFIG_CLAW_BUOY_HARBOUR
                 lv_obj_remove_flag(clock_label,LV_OBJ_FLAG_HIDDEN);lv_obj_remove_flag(day_label,LV_OBJ_FLAG_HIDDEN);
                 char text[64];if(time_valid)strftime(text,sizeof(text),"%I:%M %p",&t);else snprintf(text,sizeof(text),"--:--");
                 lv_label_set_text(clock_label,text);
@@ -557,6 +632,7 @@ static void ui_task(void *arg)
                 lv_obj_set_pos(logo,212+(anim<3?(anim%2?3:-3):0),52);
                 lv_obj_remove_flag(telemetry,LV_OBJ_FLAG_HIDDEN);
                 if(screen_mode==SCREEN_CONNECTING){lv_label_set_text(status_label,status_text);lv_obj_remove_flag(status_label,LV_OBJ_FLAG_HIDDEN);}
+#endif
             } else if(page==1 || overlay==1) {
                 lv_obj_remove_flag(content_label,LV_OBJ_FLAG_HIDDEN);
                 int which=overlay==1?1:0;
@@ -604,6 +680,9 @@ static void ui_task(void *arg)
         if(asleep)lv_obj_remove_flag(sleep_cover,LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(sleep_cover,LV_OBJ_FLAG_HIDDEN);
         render_touch_feedback(now_us);
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+        refresh_harbour(now_us/1000, time_valid ? t.tm_hour*60+t.tm_min : -1);
+#endif
         backlight_apply();
         int action=pending_action;pending_action=0;
         xSemaphoreGive(lock);
@@ -666,6 +745,34 @@ static esp_err_t update_command(esp_openclaw_node_handle_t node,void *ctx,const 
 {
     (void)node;(void)ctx;(void)len;
     cJSON *p=NULL;esp_err_t err=esp_openclaw_node_example_parse_json_params(json,&p,error);if(err!=ESP_OK)return err;
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    const cJSON *hs = cJSON_GetObjectItemCaseSensitive(p, "harbour");
+    if (hs) {
+        /* A feed packet is never also a page change, a wake, or a settings write. */
+        hs_sample_t sample;
+        bool valid = cJSON_IsObject(p) && cJSON_GetArraySize(p) == 1 &&
+                     cJSON_IsString(hs) && hs_parse(&sample, hs->valuestring);
+        cJSON_Delete(p);
+        if (!valid) { error->message="invalid Harbour Shift sample"; return ESP_ERR_INVALID_ARG; }
+        char reply[96];
+        snprintf(reply,sizeof(reply),"{\"updated\":true,\"harbourVersion\":1,\"stampMs\":%llu}",
+                 (unsigned long long)sample.stamp_ms);
+        char *ack = strdup(reply);
+        if (!ack) return ESP_ERR_NO_MEM;
+        xSemaphoreTake(lock,portMAX_DELAY);
+        time_t wall = time(NULL);
+        bool accepted = hs_accept(&watch, &sample, esp_timer_get_time()/1000,
+                                  wall > 1700000000 ? (uint64_t)wall*1000 : 0);
+        xSemaphoreGive(lock);
+        if (!accepted) {
+            free(ack);
+            error->message="offline, expired or repeated Harbour Shift sample";
+            return ESP_ERR_INVALID_ARG;
+        }
+        *out = ack;
+        return ESP_OK;
+    }
+#endif
     cJSON *a=cJSON_GetObjectItemCaseSensitive(p,"agenda"),*w=cJSON_GetObjectItemCaseSensitive(p,"weather"),*cal=cJSON_GetObjectItemCaseSensitive(p,"calibrate"),*corners=cJSON_GetObjectItemCaseSensitive(p,"calibrationCorners");
     cJSON *touchtest=cJSON_GetObjectItemCaseSensitive(p,"touchTest");
     cJSON *brightness=cJSON_GetObjectItemCaseSensitive(p,"brightnessPercent");
@@ -719,10 +826,37 @@ static esp_err_t update_command(esp_openclaw_node_handle_t node,void *ctx,const 
 static esp_err_t state_command(esp_openclaw_node_handle_t node,void *ctx,const char *json,size_t len,char **out,esp_openclaw_node_error_t *error)
 {
     (void)node;(void)ctx;(void)json;(void)len;(void)error;
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    bool harbour_only = false;
+    if (json && len) {
+        cJSON *query = cJSON_Parse(json);
+        harbour_only = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(query, "harbour"));
+        cJSON_Delete(query);
+    }
+#endif
     cJSON *p=cJSON_CreateObject();if(!p)return ESP_ERR_NO_MEM;
     xSemaphoreTake(lock,portMAX_DELAY);
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    cJSON_AddStringToObject(p,"firmwareRelease","claw-buoy-harbour-shift-v1");
+    cJSON_AddStringToObject(p,"uiTheme","harbour-shift");
+    cJSON_AddNumberToObject(p,"harbourVersion",1);
+    cJSON_AddBoolToObject(p,"harbourVisible",harbour_visible);
+    hs_status_t status = hs_status(&watch, esp_timer_get_time()/1000);
+    const char *const states[] = {"offline","waiting","stale","idle","active"};
+    cJSON_AddStringToObject(p,"harbourStatus",states[status]);
+    if (status==HS_IDLE || status==HS_ACTIVE) {
+        cJSON_AddNumberToObject(p,"harbourStampMs",(double)watch.sample.stamp_ms);
+        cJSON_AddNumberToObject(p,"harbourRunning",watch.sample.running);
+        cJSON_AddNumberToObject(p,"harbourQueued",watch.sample.queued);
+    }
+    if (harbour_only) {
+        xSemaphoreGive(lock);
+        return esp_openclaw_node_example_take_json_payload(p,out);
+    }
+#else
     cJSON_AddStringToObject(p,"firmwareRelease","claw-buoy-v9-upstream-touch");
     cJSON_AddStringToObject(p,"uiTheme","warm-terminal");
+#endif
     cJSON_AddBoolToObject(p,"touchTest",touch_test);cJSON_AddBoolToObject(p,"calibrationAffine",affine_valid);
     cJSON_AddNumberToObject(p,"calX2",cal_x2);cJSON_AddNumberToObject(p,"calY2",cal_y2);
     cJSON_AddNumberToObject(p,"touchPresses",touch_presses);cJSON_AddNumberToObject(p,"touchPressureThreshold",CLAW_TOUCH_PRESSURE_THRESHOLD);

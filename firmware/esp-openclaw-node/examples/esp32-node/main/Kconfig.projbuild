@@ -9,4 +9,13 @@ config CLAW_BOX_DISPLAY
         XPT2046 touch is enabled on a separate SPI bus; the return line is shared.
         Backlight control is GPIO17, not the board-reserved GPIO16.
 
+config CLAW_BUOY_HARBOUR
+    bool "Harbour Shift: OpenClaw crew watch on Home"
+    depends on CLAW_BOX_DISPLAY
+    default n
+    help
+        Replace Home with a daytime desk display. A paired host feeds
+        bounded session metadata via display.update; no operator token
+        is needed on the node. Swipe for the usual Today and Actions pages.
+
 endmenu

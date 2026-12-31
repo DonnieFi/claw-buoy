@@ -75,11 +75,13 @@ void app_main(void)
 {
     ESP_ERROR_CHECK(heap_caps_register_failed_alloc_callback(failed_alloc));
     esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        err = nvs_flash_init();
+    /* Wi-Fi, node identity and touch calibration share this partition.
+     * This profile requires flash-backed Wi-Fi. Stop, never factory-reset
+     * the device if a firmware change makes the existing NVS unreadable. */
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "%s", esp_err_to_name(err));
+        return;
     }
-    ESP_ERROR_CHECK(err);
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
@@ -87,6 +89,9 @@ void app_main(void)
 
     esp_openclaw_node_config_t node_config = {0};
     esp_openclaw_node_config_init_default(&node_config);
+#ifdef CONFIG_CLAW_BUOY_HARBOUR
+    node_config.display_name = "Claw Buoy";
+#endif
     node_config.event_cb = handle_node_event;
     node_config.event_user_ctx = &s_saved_session_reconnect;
     ESP_ERROR_CHECK(esp_openclaw_node_create(&node_config, &s_node));
